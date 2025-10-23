@@ -1,7 +1,6 @@
 const CACHE_NAME = 'sauna-timer-cache-v1';
 // Add all files that need to be cached for offline use.
 const urlsToCache = [
-  '/',
   'sauna_timer.html',
   'manifest.json',
   'logo.svg',
