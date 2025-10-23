@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sauna Cycle Timer</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn-tailwindcss.vercel.app/"></script>
+    <!-- Tone.js for audio synthesis -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        /* Custom font and styles for a modern feel */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent; /* Removes blue highlight on tap for mobile */
+        }
+        /* Custom styles for the circular progress bar */
+        .timer-circle {
+            transition: background 0.3s ease-in-out;
+        }
+        /* Custom styles for number input arrows */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Styles for range sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #374151; /* gray-700 */
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+        }
+        input[type=range]:hover {
+            opacity: 1;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f59e0b; /* amber-500 */
+            cursor: pointer;
+        }
+        input[type=range]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f59e0b; /* amber-500 */
+            cursor: pointer;
+        }
+         /* Custom select styles */
+        select {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-position: right 0.75rem center;
+            background-repeat: no-repeat;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+        }
+        /* Style the scrollbar in the settings panel */
+        #settings-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        #settings-panel::-webkit-scrollbar-track {
+            background: #1e293b; /* slate-800 */
+        }
+        #settings-panel::-webkit-scrollbar-thumb {
+            background: #475569; /* slate-600 */
+            border-radius: 4px;
+        }
+        #settings-panel::-webkit-scrollbar-thumb:hover {
+            background: #64748b; /* slate-500 */
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-slate-900 to-slate-800 text-white flex items-center justify-center min-h-screen antialiased">
+
+    <div class="w-full max-w-md mx-auto p-4">
+
+        <!-- ===== SETUP SCREEN ===== -->
+        <div id="setup-screen" class="space-y-8 text-center bg-slate-800/50 backdrop-blur-sm p-6 rounded-2xl shadow-2xl">
+            <header>
+                <h1 class="text-4xl md:text-5xl font-bold text-amber-400">Sauna Timer</h1>
+                <p class="text-slate-400 mt-2">Configure your session cycles.</p>
+            </header>
+
+            <!-- Input Controls -->
+            <div class="space-y-4">
+                <div class="flex items-center justify-between bg-slate-800 p-4 rounded-lg">
+                    <label for="sauna-time" class="text-lg font-medium">Sauna Time</label>
+                    <div class="flex items-center gap-3">
+                        <input type="number" id="sauna-time" value="15" class="bg-slate-700 text-white text-center text-xl font-bold w-20 p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        <span class="text-slate-400">min</span>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between bg-slate-800 p-4 rounded-lg">
+                    <label for="rest-time" class="text-lg font-medium">Rest Time</label>
+                    <div class="flex items-center gap-3">
+                        <input type="number" id="rest-time" value="20" class="bg-slate-700 text-white text-center text-xl font-bold w-20 p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        <span class="text-slate-400">min</span>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between bg-slate-800 p-4 rounded-lg">
+                    <label for="cycles" class="text-lg font-medium">Cycles</label>
+                    <div class="flex items-center gap-3">
+                        <input type="number" id="cycles" value="3" class="bg-slate-700 text-white text-center text-xl font-bold w-20 p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4 pt-4">
+                <!-- Start Button -->
+                <button id="start-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 text-2xl font-bold py-4 rounded-lg shadow-lg transition-transform transform hover:scale-105">
+                    Start Session
+                </button>
+                <!-- Settings Button -->
+                <button id="settings-btn" class="flex-shrink-0 bg-slate-700 hover:bg-slate-600 p-4 rounded-lg transition-transform transform hover:scale-105">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.96.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- ===== TIMER SCREEN ===== -->
+        <div id="timer-screen" class="hidden text-center">
+            <div class="mb-8">
+                <h2 id="status-text" class="text-5xl font-bold text-amber-400 uppercase tracking-widest">PREPARING</h2>
+                <p id="cycle-display" class="text-2xl text-slate-400 mt-2">Cycle 1 of 3</p>
+            </div>
+            <div id="timer-circle" class="relative w-72 h-72 md:w-80 md:h-80 mx-auto rounded-full bg-slate-800 flex items-center justify-center shadow-2xl timer-circle mb-8">
+                 <div class="absolute w-64 h-64 md:w-72 md:h-72 bg-gradient-to-br from-slate-900 to-slate-800 rounded-full"></div>
+                 <div id="timer-display" class="relative text-7xl font-black tabular-nums">15:00</div>
+            </div>
+            <div class="grid grid-cols-4 gap-2 md:gap-4">
+                 <button id="prev-btn" class="bg-slate-700 hover:bg-slate-600 text-white p-4 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" /></svg>
+                 </button>
+                 <button id="pause-btn" class="bg-slate-700 hover:bg-slate-600 text-white p-4 rounded-lg transition flex justify-center items-center col-span-2 text-xl font-bold">
+                    <span id="pause-btn-text">Pause</span>
+                 </button>
+                 <button id="next-btn" class="bg-slate-700 hover:bg-slate-600 text-white p-4 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex justify-center items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7" /></svg>
+                 </button>
+            </div>
+             <button id="end-btn" class="w-full mt-4 bg-red-800/70 hover:bg-red-800/100 text-red-200 text-lg font-bold py-3 rounded-lg transition">End Session</button>
+        </div>
+        
+        <!-- ===== SETTINGS MODAL ===== -->
+        <div id="settings-modal" class="hidden fixed inset-0 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div id="settings-panel" class="bg-slate-800 w-full max-w-md p-6 rounded-2xl shadow-xl max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold text-amber-400">Sound Design</h2>
+                    <button id="close-settings-btn" class="text-slate-400 hover:text-white text-3xl leading-none">&times;</button>
+                </div>
+                
+                <div class="space-y-4">
+                    <!-- Volume Control -->
+                    <div>
+                        <label for="volume-slider" class="font-medium text-slate-300">Master Volume</label>
+                        <input id="volume-slider" type="range" min="-40" max="10" step="1">
+                        <p class="text-xs text-slate-500 mt-1">Controls the overall loudness of the sound.</p>
+                    </div>
+
+                    <h3 class="text-lg font-bold text-amber-300 pt-4 border-t border-slate-700">Core Tone</h3>
+                    <div>
+                        <label for="timbre-slider" class="font-medium text-slate-300">Timbre</label>
+                        <input id="timbre-slider" type="range" min="0.5" max="5" step="0.01">
+                        <p class="text-xs text-slate-500 mt-1">Left is warmer like wood, right is brighter like metal.</p>
+                    </div>
+                    <div>
+                        <label for="richness-slider" class="font-medium text-slate-300">Richness</label>
+                        <input id="richness-slider" type="range" min="5" max="30" step="1">
+                         <p class="text-xs text-slate-500 mt-1">Adds more complexity and overtones to the sound.</p>
+                    </div>
+                    <div>
+                        <label for="waveform-select" class="font-medium text-slate-300">Base Waveform</label>
+                        <select id="waveform-select" class="w-full mt-1 bg-slate-700 p-2 rounded-md focus:outline-none focus:ring-2 focus:ring-amber-400">
+                            <option value="sine">Pure Sine</option>
+                            <option value="triangle">Mellow Triangle</option>
+                            <option value="sawtooth">Bright Sawtooth</option>
+                            <option value="square">Retro Square</option>
+                        </select>
+                    </div>
+                    
+                    <h3 class="text-lg font-bold text-amber-300 pt-4 border-t border-slate-700">Sound Shape</h3>
+                    <div>
+                        <label for="attack-slider" class="font-medium text-slate-300">Attack (Hit)</label>
+                        <input id="attack-slider" type="range" min="0.01" max="0.5" step="0.01">
+                        <p class="text-xs text-slate-500 mt-1">Left is a sharp, percussive hit. Right is a soft, gentle fade-in.</p>
+                    </div>
+                     <div>
+                        <label for="sustain-slider" class="font-medium text-slate-300">Sustain (Fade Out)</label>
+                        <input id="sustain-slider" type="range" min="1" max="12" step="0.5">
+                        <p class="text-xs text-slate-500 mt-1">How long the sound resonates and fades away.</p>
+                    </div>
+
+                    <h3 class="text-lg font-bold text-amber-300 pt-4 border-t border-slate-700">Effects</h3>
+                     <div>
+                        <label for="reverb-slider" class="font-medium text-slate-300">Reverb (Space)</label>
+                        <input id="reverb-slider" type="range" min="0.1" max="10" step="0.1">
+                        <p class="text-xs text-slate-500 mt-1">Adds an echo effect, from a small room to a large hall.</p>
+                    </div>
+                </div>
+
+                <div class="flex gap-4 pt-6 mt-6 border-t border-slate-700">
+                    <button id="test-sound-btn" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-lg transition">Test</button>
+                    <button id="reset-settings-btn" class="w-full bg-red-800 hover:bg-red-700 text-white font-bold py-3 rounded-lg transition">Reset</button>
+                    <button id="save-settings-btn" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold py-3 rounded-lg transition">Close</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // DOM Elements
+        const setupScreen = document.getElementById('setup-screen');
+        const timerScreen = document.getElementById('timer-screen');
+        const startBtn = document.getElementById('start-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const pauseBtnText = document.getElementById('pause-btn-text');
+        const endBtn = document.getElementById('end-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsModal = document.getElementById('settings-modal');
+        const closeSettingsBtn = document.getElementById('close-settings-btn');
+        const saveSettingsBtn = document.getElementById('save-settings-btn');
+        const testSoundBtn = document.getElementById('test-sound-btn');
+        const resetSettingsBtn = document.getElementById('reset-settings-btn');
+
+        const saunaTimeInput = document.getElementById('sauna-time');
+        const restTimeInput = document.getElementById('rest-time');
+        const cyclesInput = document.getElementById('cycles');
+
+        const statusText = document.getElementById('status-text');
+        const cycleDisplay = document.getElementById('cycle-display');
+        const timerDisplay = document.getElementById('timer-display');
+        const timerCircle = document.getElementById('timer-circle');
+        
+        // Settings UI Elements
+        const volumeSlider = document.getElementById('volume-slider');
+        const timbreSlider = document.getElementById('timbre-slider');
+        const richnessSlider = document.getElementById('richness-slider');
+        const waveformSelect = document.getElementById('waveform-select');
+        const attackSlider = document.getElementById('attack-slider');
+        const sustainSlider = document.getElementById('sustain-slider');
+        const reverbSlider = document.getElementById('reverb-slider');
+
+        // Timer State
+        let timerInterval = null, totalSeconds = 0, initialDuration = 0, currentCycle = 1, totalCycles = 3;
+        let isSaunaPhase = true, isPaused = false;
+        let saunaDuration = 15 * 60, restDuration = 20 * 60;
+        
+        // Audio State
+        let singingBowl, masterVolume, chorus, reverb;
+        
+        // Unified settings object
+        const defaultSettings = {
+            saunaTime: 15,
+            restTime: 20,
+            cycles: 3,
+            volume: -10,
+            harmonicity: 1.99,
+            modulationIndex: 20,
+            release: 6,
+            oscillator: 'sine',
+            attack: 0.01,
+            reverb: 4
+        };
+        let appSettings = { ...defaultSettings };
+
+        // --- Settings Management ---
+        const saveSettings = () => {
+            appSettings.saunaTime = parseInt(saunaTimeInput.value) || defaultSettings.saunaTime;
+            appSettings.restTime = parseInt(restTimeInput.value) || defaultSettings.restTime;
+            appSettings.cycles = parseInt(cyclesInput.value) || defaultSettings.cycles;
+            appSettings.volume = parseFloat(volumeSlider.value);
+            appSettings.harmonicity = parseFloat(timbreSlider.value);
+            appSettings.modulationIndex = parseFloat(richnessSlider.value);
+            appSettings.release = parseFloat(sustainSlider.value);
+            appSettings.oscillator = waveformSelect.value;
+            appSettings.attack = parseFloat(attackSlider.value);
+            appSettings.reverb = parseFloat(reverbSlider.value);
+            localStorage.setItem('saunaAppSettings', JSON.stringify(appSettings));
+        };
+        
+        const loadSettings = () => {
+            const saved = localStorage.getItem('saunaAppSettings');
+            if (saved) {
+                appSettings = { ...defaultSettings, ...JSON.parse(saved) };
+            }
+            // Apply all loaded settings to the UI
+            saunaTimeInput.value = appSettings.saunaTime;
+            restTimeInput.value = appSettings.restTime;
+            cyclesInput.value = appSettings.cycles;
+            updateSoundSettingsUI();
+        };
+
+        const updateSoundSettingsUI = () => {
+            volumeSlider.value = appSettings.volume;
+            timbreSlider.value = appSettings.harmonicity;
+            richnessSlider.value = appSettings.modulationIndex;
+            sustainSlider.value = appSettings.release;
+            waveformSelect.value = appSettings.oscillator;
+            attackSlider.value = appSettings.attack;
+            reverbSlider.value = appSettings.reverb;
+        };
+
+        const resetSettings = () => {
+            appSettings = { ...defaultSettings };
+            localStorage.removeItem('saunaAppSettings');
+            // Update all UI elements to reflect the reset
+            saunaTimeInput.value = appSettings.saunaTime;
+            restTimeInput.value = appSettings.restTime;
+            cyclesInput.value = appSettings.cycles;
+            updateSoundSettingsUI();
+            applySoundSettings();
+        };
+        
+        const applySoundSettings = () => {
+            if (!singingBowl) return;
+            masterVolume.volume.value = volumeSlider.value;
+            singingBowl.harmonicity.value = timbreSlider.value;
+            singingBowl.modulationIndex.value = richnessSlider.value;
+            singingBowl.oscillator.type = waveformSelect.value;
+            singingBowl.envelope.attack = attackSlider.value;
+            singingBowl.envelope.release = sustainSlider.value;
+            reverb.decay = reverbSlider.value;
+        };
+
+        // Initialize Tone.js synth for sound effects
+        const initializeAudio = () => {
+            if (singingBowl) return;
+
+            masterVolume = new Tone.Volume(appSettings.volume).toDestination();
+            reverb = new Tone.Reverb(appSettings.reverb);
+            chorus = new Tone.Chorus(4, 2.5, 0.5).start();
+
+            singingBowl = new Tone.FMSynth({
+                harmonicity: appSettings.harmonicity,
+                modulationIndex: appSettings.modulationIndex,
+                oscillator: { type: appSettings.oscillator },
+                envelope: {
+                    attack: appSettings.attack,
+                    decay: 0.4,
+                    sustain: 0.1,
+                    release: appSettings.release,
+                },
+                modulation: { type: "sine" },
+                modulationEnvelope: {
+                    attack: 0.01,
+                    decay: 0.5,
+                    sustain: 0.2,
+                    release: 0.8
+                }
+            });
+            singingBowl.chain(chorus, reverb, masterVolume);
+        };
+
+        // --- Sound Functions ---
+        const playStartGong = () => {
+            if (!singingBowl) return;
+            singingBowl.triggerAttackRelease("C2", "1n", Tone.now());
+            singingBowl.triggerAttackRelease("G2", "1n", Tone.now() + 0.1);
+        };
+
+        const playRestGong = () => {
+            if (!singingBowl) return;
+            singingBowl.triggerAttackRelease("C3", "1n", Tone.now());
+            setTimeout(() => {
+                if (singingBowl && !isPaused) { 
+                    singingBowl.triggerAttackRelease("C3", "1n", Tone.now());
+                }
+            }, 1500);
+        };
+        
+        const playSessionEndSound = () => {
+            if (!singingBowl) return;
+            singingBowl.triggerAttackRelease("C2", "2n", Tone.now());
+            singingBowl.triggerAttackRelease("Eb2", "2n", Tone.now() + 0.5);
+            singingBowl.triggerAttackRelease("G2", "1n", Tone.now() + 1.0);
+        };
+        
+        const playTestSound = () => {
+            initializeAudio(); // Ensure audio is ready
+            applySoundSettings(); // Apply latest slider values
+            singingBowl.triggerAttackRelease("C2", "1n", Tone.now());
+        };
+
+        // --- UI Update Functions ---
+        const updateTimerDisplay = () => {
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            timerDisplay.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+            const progress = (totalSeconds / initialDuration) * 360;
+            const color = isSaunaPhase ? '#f59e0b' : '#3b82f6';
+            timerCircle.style.background = `conic-gradient(${color} ${progress}deg, #1e293b ${progress}deg 360deg)`;
+        };
+
+        const switchView = (showTimer) => {
+            if (showTimer) {
+                setupScreen.classList.add('hidden');
+                timerScreen.classList.remove('hidden');
+            } else {
+                timerScreen.classList.add('hidden');
+                setupScreen.classList.remove('hidden');
+            }
+        };
+
+        const updateNavButtons = () => {
+            prevBtn.disabled = currentCycle === 1 && isSaunaPhase;
+            nextBtn.disabled = currentCycle === totalCycles && !isSaunaPhase;
+        };
+
+        // --- Timer Logic ---
+        const startSession = () => {
+            initializeAudio();
+            applySoundSettings();
+            saunaDuration = parseInt(saunaTimeInput.value) * 60;
+            restDuration = parseInt(restTimeInput.value) * 60;
+            totalCycles = parseInt(cyclesInput.value);
+            currentCycle = 1, isSaunaPhase = true, isPaused = false;
+            pauseBtnText.textContent = 'Pause';
+            switchView(true);
+            startNextPhase();
+        };
+        
+        const completeSession = () => {
+            clearInterval(timerInterval);
+            statusText.textContent = 'COMPLETE';
+            cycleDisplay.textContent = 'Great job!';
+            playSessionEndSound();
+            setTimeout(endSession, 4000); // endSession just switches the view
+        };
+
+        const startNextPhase = () => {
+            cycleDisplay.textContent = `Cycle ${currentCycle} of ${totalCycles}`;
+            updateNavButtons();
+
+            if (isSaunaPhase) {
+                statusText.textContent = 'SAUNA';
+                totalSeconds = initialDuration = saunaDuration;
+                playStartGong();
+            } else {
+                statusText.textContent = 'REST';
+                totalSeconds = initialDuration = restDuration;
+                playRestGong();
+            }
+            updateTimerDisplay();
+            startTimer();
+        };
+
+        const timerTick = () => {
+            if (isPaused) return;
+            totalSeconds--;
+            updateTimerDisplay();
+            if (totalSeconds <= 0) {
+                handlePhaseEnd();
+            }
+        };
+
+        const handlePhaseEnd = () => {
+            clearInterval(timerInterval);
+            if (isSaunaPhase) {
+                isSaunaPhase = false;
+                startNextPhase();
+            } else {
+                currentCycle++;
+                if (currentCycle > totalCycles) {
+                    completeSession();
+                } else {
+                    isSaunaPhase = true;
+                    startNextPhase();
+                }
+            }
+        };
+
+        const startTimer = () => {
+            clearInterval(timerInterval);
+            timerInterval = setInterval(timerTick, 1000);
+        };
+        
+        const togglePause = () => {
+            isPaused = !isPaused;
+            pauseBtnText.textContent = isPaused ? 'Resume' : 'Pause';
+        };
+
+        const endSession = () => {
+            clearInterval(timerInterval);
+            switchView(false);
+        };
+
+        const skipToNextPhase = () => {
+            if (currentCycle === totalCycles && !isSaunaPhase) {
+                completeSession();
+            } else {
+                handlePhaseEnd();
+            }
+        };
+
+        const goToPrevPhase = () => {
+            if (currentCycle === 1 && isSaunaPhase) return; // Cannot go back further
+            clearInterval(timerInterval);
+
+            if (!isSaunaPhase) { // in rest phase, go back to sauna
+                isSaunaPhase = true;
+            } else { // in sauna phase, go back to previous rest
+                currentCycle--;
+                isSaunaPhase = false;
+            }
+            startNextPhase();
+        };
+        
+        // --- Event Listeners ---
+        startBtn.addEventListener('click', startSession);
+        pauseBtn.addEventListener('click', togglePause);
+        endBtn.addEventListener('click', endSession);
+        prevBtn.addEventListener('click', goToPrevPhase);
+        nextBtn.addEventListener('click', skipToNextPhase);
+        
+        settingsBtn.addEventListener('click', () => {
+            settingsModal.classList.remove('hidden');
+        });
+
+        const closeSettings = () => {
+            settingsModal.classList.add('hidden');
+        }
+
+        closeSettingsBtn.addEventListener('click', closeSettings);
+        saveSettingsBtn.addEventListener('click', closeSettings);
+        
+        testSoundBtn.addEventListener('click', playTestSound);
+        resetSettingsBtn.addEventListener('click', resetSettings);
+        
+        // Auto-save settings as they are changed
+        [saunaTimeInput, restTimeInput, cyclesInput].forEach(input => {
+            input.addEventListener('change', saveSettings);
+        });
+        [volumeSlider, timbreSlider, richnessSlider, sustainSlider, attackSlider, reverbSlider].forEach(slider => {
+            slider.addEventListener('input', () => {
+                applySoundSettings();
+                saveSettings();
+            });
+        });
+        waveformSelect.addEventListener('change', () => {
+            applySoundSettings();
+            saveSettings();
+        });
+
+        // Load settings from local storage on page load
+        document.addEventListener('DOMContentLoaded', loadSettings);
+
+    </script>
+</script>
+
+        <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js')
+            .then(registration => {
+              console.log('ServiceWorker registration successful: ', registration.scope);
+            })
+            .catch(err => {
+              console.log('ServiceWorker registration failed: ', err);
+            });
+        });
+      }
+    </script>
+</body>
+</html>
+

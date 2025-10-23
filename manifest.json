@@ -1,0 +1,16 @@
+{
+  "name": "Sauna Cycle Timer",
+  "short_name": "Sauna Timer",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "description": "A customizable timer for sauna and rest cycles.",
+  "icons": [
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
